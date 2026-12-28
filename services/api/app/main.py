@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Literal
 
 from fastapi import FastAPI, File, HTTPException, Request, Response, UploadFile
+from fastapi.responses import FileResponse
 from fastapi.middleware.cors import CORSMiddleware
 from PIL import Image, UnidentifiedImageError
 from pydantic import BaseModel, Field
@@ -23,6 +24,7 @@ STORAGE.mkdir(parents=True, exist_ok=True)
 MAX_UPLOAD = int(os.getenv("MAX_UPLOAD_MB", "15")) * 1024 * 1024
 REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379/0")
 QUEUE_KEY = "openscene:jobs:fifo"
+INFERENCE_BACKEND = os.getenv("INFERENCE_BACKEND", "demo")
 
 app = FastAPI(title="OpenScene Video API", version="0.1.0")
 app.add_middleware(
@@ -66,7 +68,7 @@ def health():
         redis_ok = bool(redis_client().ping())
     except RedisError:
         pass
-    return {"status": "ok" if redis_ok else "degraded", "redis": redis_ok, "gpu_workers": 0}
+    return {"status": "ok" if redis_ok else "degraded", "redis": redis_ok, "gpu_workers": 0, "inference_backend": INFERENCE_BACKEND}
 
 
 @app.post("/api/v1/uploads")
@@ -128,6 +130,24 @@ def get_job(job_id: str, request: Request):
     if not data or data.get("session") != sid:
         raise HTTPException(404, "Job not found")
     return {k: v for k, v in data.items() if k not in {"session", "prompt", "image_id"}}
+
+
+@app.get("/api/v1/jobs/{job_id}/result")
+def get_job_result(job_id: str, request: Request):
+    sid_token = request.cookies.get("openscene_session", "")
+    sid = hashlib.sha256(sid_token.encode()).hexdigest()[:32] if sid_token else ""
+    try:
+        data = redis_client().hgetall(f"openscene:job:{job_id}")
+    except RedisError:
+        raise HTTPException(503, "Queue is temporarily unavailable")
+    if not data or data.get("session") != sid:
+        raise HTTPException(404, "Job not found")
+    if data.get("status") != "completed":
+        raise HTTPException(409, "Video is not ready")
+    path = STORAGE / f"{job_id}.mp4"
+    if not path.is_file():
+        raise HTTPException(404, "Result file is unavailable")
+    return FileResponse(path, media_type="video/mp4", filename=f"{job_id}.mp4")
 
 
 @app.delete("/api/v1/jobs/{job_id}", status_code=202)

@@ -6,7 +6,7 @@ services:
       REDIS_URL: redis://redis:6379/0
       STORAGE_DIR: /data/media
       CORS_ORIGINS: http://localhost:8080
-      DEMO_MODE: "true"
+      INFERENCE_BACKEND: ${INFERENCE_BACKEND:-demo}
     volumes: ["media:/data/media"]
     depends_on:
       redis: { condition: service_healthy }
@@ -20,8 +20,17 @@ services:
     environment:
       REDIS_URL: redis://redis:6379/0
       STORAGE_DIR: /data/media
-      DEMO_MODE: "true"
-    volumes: ["media:/data/media"]
+      INFERENCE_BACKEND: ${INFERENCE_BACKEND:-demo}
+      COMFYUI_URL: ${COMFYUI_URL:-}
+      COMFYUI_ACCESS_CLIENT_ID: ${COMFYUI_ACCESS_CLIENT_ID:-}
+      COMFYUI_ACCESS_CLIENT_SECRET: ${COMFYUI_ACCESS_CLIENT_SECRET:-}
+      COMFYUI_BEARER_TOKEN: ${COMFYUI_BEARER_TOKEN:-}
+      COMFYUI_TIMEOUT_SECONDS: ${COMFYUI_TIMEOUT_SECONDS:-1800}
+      COMFYUI_POLL_SECONDS: ${COMFYUI_POLL_SECONDS:-2}
+      COMFYUI_WORKFLOW: /app/workflows/wan22_i2v.json
+    volumes:
+      - media:/data/media
+      - ./services/worker/workflows:/app/workflows:ro
     depends_on:
       redis: { condition: service_healthy }
   web:

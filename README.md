@@ -17,7 +17,7 @@ Stop: `docker compose down`. Remove local data: `docker compose down -v`.
 Nginx UI → FastAPI → Redis FIFO → isolated worker → FFmpeg → private media volume. Current MVP job state is Redis-backed; PostgreSQL persistence and production atomic quota controls remain backlog items.
 
 ## GPU inference
-See `docs/gpu-deployment.md`. The public API must not expose the GPU worker. The worker image must pin CUDA/PyTorch, inference code, model revision and checkpoint hashes. Model licensing must be verified before deployment.
+Set `INFERENCE_BACKEND=comfyui` and `COMFYUI_URL` to enable the remote ComfyUI adapter. The worker keeps the existing Redis FIFO contract; the browser never calls ComfyUI directly. See `docs/remote-gpu-validation.md` and `docs/gpu-deployment.md`. The public API must not expose the GPU worker. The worker image must pin CUDA/PyTorch, inference code, model revision and checkpoint hashes. Model licensing must be verified before deployment.
 
 ## Privacy
 No account or email collection. Anonymous session cookie, image validation and re-encoding. Before public deployment add private object storage, signed downloads, automatic retention cleanup, stronger atomic quotas, CSRF/origin protections and monitoring.

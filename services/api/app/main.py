@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Literal
 
 from fastapi import FastAPI, File, HTTPException, Request, Response, UploadFile
+from fastapi.responses import FileResponse
 from fastapi.middleware.cors import CORSMiddleware
 from PIL import Image, UnidentifiedImageError
 from pydantic import BaseModel, Field
@@ -128,6 +129,24 @@ def get_job(job_id: str, request: Request):
     if not data or data.get("session") != sid:
         raise HTTPException(404, "Job not found")
     return {k: v for k, v in data.items() if k not in {"session", "prompt", "image_id"}}
+
+
+@app.get("/api/v1/jobs/{job_id}/result")
+def get_job_result(job_id: str, request: Request):
+    sid_token = request.cookies.get("openscene_session", "")
+    sid = hashlib.sha256(sid_token.encode()).hexdigest()[:32] if sid_token else ""
+    try:
+        data = redis_client().hgetall(f"openscene:job:{job_id}")
+    except RedisError:
+        raise HTTPException(503, "Queue is temporarily unavailable")
+    if not data or data.get("session") != sid:
+        raise HTTPException(404, "Job not found")
+    if data.get("status") != "completed":
+        raise HTTPException(409, "Video is not ready")
+    path = STORAGE / f"{job_id}.mp4"
+    if not path.is_file():
+        raise HTTPException(404, "Result file is unavailable")
+    return FileResponse(path, media_type="video/mp4", filename=f"{job_id}.mp4")
 
 
 @app.delete("/api/v1/jobs/{job_id}", status_code=202)

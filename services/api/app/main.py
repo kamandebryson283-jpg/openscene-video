@@ -24,6 +24,7 @@ STORAGE.mkdir(parents=True, exist_ok=True)
 MAX_UPLOAD = int(os.getenv("MAX_UPLOAD_MB", "15")) * 1024 * 1024
 REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379/0")
 QUEUE_KEY = "openscene:jobs:fifo"
+INFERENCE_BACKEND = os.getenv("INFERENCE_BACKEND", "demo")
 
 app = FastAPI(title="OpenScene Video API", version="0.1.0")
 app.add_middleware(
@@ -67,7 +68,7 @@ def health():
         redis_ok = bool(redis_client().ping())
     except RedisError:
         pass
-    return {"status": "ok" if redis_ok else "degraded", "redis": redis_ok, "gpu_workers": 0}
+    return {"status": "ok" if redis_ok else "degraded", "redis": redis_ok, "gpu_workers": 0, "inference_backend": INFERENCE_BACKEND}
 
 
 @app.post("/api/v1/uploads")

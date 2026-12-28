@@ -6,6 +6,7 @@ services:
       REDIS_URL: redis://redis:6379/0
       STORAGE_DIR: /data/media
       CORS_ORIGINS: http://localhost:8080
+      INFERENCE_BACKEND: ${INFERENCE_BACKEND:-demo}
     volumes: ["media:/data/media"]
     depends_on:
       redis: { condition: service_healthy }

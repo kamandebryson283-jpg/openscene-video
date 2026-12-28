@@ -1,46 +1,23 @@
 # OpenScene Video
 
-No-account image-to-video studio. Cloud inference, free FIFO queue, temporary media storage.
+Anonymous image-to-video studio. The local Docker profile provides a complete upload → FIFO queue → worker → MP4 smoke test. **The default local renderer is a demo animation, not AI generation.** Real inference requires a separately provisioned GPU worker and licensed, pinned model checkpoint.
 
-> MVP scaffold: the web/API/queue contract is implemented as a runnable starter. GPU inference is intentionally an adapter stub until sponsored GPU capacity and a licensed model checkpoint are provisioned.
-
-## Quick start (API + Redis + PostgreSQL)
+## Run locally
+Requirements: Docker Engine and Docker Compose plugin.
 
 ```bash
-cp .env.example .env
 docker compose up --build
 ```
 
-API: http://localhost:8000/docs  
-Health: http://localhost:8000/api/v1/health
+Open http://localhost:8080. Upload an image, enter a motion prompt and click **Create demo video**. The worker uses FFmpeg to gently animate the still image. This validates the full pipeline without downloading model weights or requiring a GPU.
 
-The API accepts uploads and queues jobs. Without a configured GPU worker, jobs remain queued and the API reports `worker_unavailable`; it does not pretend to generate videos.
+Stop: `docker compose down`. Remove local data: `docker compose down -v`.
 
 ## Architecture
+Nginx UI → FastAPI → Redis FIFO → isolated worker → FFmpeg → private media volume. Current MVP job state is Redis-backed; PostgreSQL persistence and production atomic quota controls remain backlog items.
 
-- `apps/web`: minimal responsive browser UI (static MVP shell)
-- `services/api`: FastAPI upload/job/status API
-- `services/worker`: GPU worker contract and placeholder
-- `models`: model adapter interface
-- Redis: FIFO queue
-- PostgreSQL: job metadata
-- Local object storage directory for development; replace with S3-compatible storage in production
+## GPU inference
+See `docs/gpu-deployment.md`. The public API must not expose the GPU worker. The worker image must pin CUDA/PyTorch, inference code, model revision and checkpoint hashes. Model licensing must be verified before deployment.
 
-## Privacy and limits
-
-No user accounts or email collection. A random anonymous session cookie is used for per-session limits. Development storage is local. Production must use private object storage and short-lived signed URLs. Uploaded images and results require scheduled cleanup.
-
-## Current limitations
-
-1. No GPU is bundled; inference requires a separately provisioned GPU worker.
-2. Wan/LTX weights are not bundled. Review each checkpoint's licence and hardware requirements before deployment.
-3. Browser UI is a minimal MVP shell; upload/job API is the first working vertical slice.
-4. Queue position is approximate under concurrent submissions; production should use a Redis sorted queue or Lua-atomic enqueue/position operations.
-
-## Tests
-
-```bash
-cd services/api
-python -m pip install -r requirements.txt
-pytest -q
-```
+## Privacy
+No account or email collection. Anonymous session cookie, image validation and re-encoding. Before public deployment add private object storage, signed downloads, automatic retention cleanup, stronger atomic quotas, CSRF/origin protections and monitoring.
